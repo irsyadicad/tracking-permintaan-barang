@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tracking Permintaan Barang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Animasi background gradasi */
+    body {
+      background: linear-gradient(-45deg, #3b82f6, #6366f1, #8b5cf6, #06b6d4);
+      background-size: 400% 400%;
+      animation: gradientBG 12s ease infinite;
+    }
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    /* Transisi status label */
+    .status-label {
+      transition: background-color 0.4s ease, transform 0.2s ease;
+    }
+    .status-label:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start p-6 text-gray-800 font-sans">
+
+  <!-- Judul -->
+  <h1 class="text-4xl font-extrabold text-white drop-shadow-lg mb-8 tracking-wide text-center">
+    📦 Tracking Permintaan Barang
+  </h1>
+
+  <!-- Form Input -->
+  <form id="formPermintaan" class="bg-white/90 backdrop-blur-lg shadow-2xl rounded-3xl p-8 w-full max-w-xl mb-10 border border-white/30">
+    <h2 class="text-2xl font-semibold text-indigo-700 mb-5 border-b pb-2 border-indigo-200">
+      Form Permintaan Barang
+    </h2>
+
+    <div class="mb-5">
+      <label class="block text-gray-700 mb-1 font-medium">Nama Barang <span class="text-red-500">*</span></label>
+      <input type="text" id="namaBarang" required class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+    </div>
+
+    <div class="mb-5">
+      <label class="block text-gray-700 mb-1 font-medium">Jumlah <span class="text-red-500">*</span></label>
+      <input type="number" id="jumlah" required min="1" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+    </div>
+
+    <div class="mb-5">
+      <label class="block text-gray-700 mb-1 font-medium">Supplier <span class="text-red-500">*</span></label>
+      <input type="text" id="supplier" required class="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+    </div>
+
+    <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-blue-500 hover:from-blue-600 hover:to-indigo-500 text-white py-3 rounded-xl font-semibold shadow-lg transition transform hover:scale-[1.02]">
+      ➕ Tambah Permintaan
+    </button>
+  </form>
+
+  <!-- Filter & Pencarian -->
+  <div class="bg-white/80 backdrop-blur-lg shadow-xl rounded-3xl p-5 w-full max-w-6xl mb-6 border border-white/30 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <input id="searchInput" type="text" placeholder="🔍 Cari nama barang atau supplier..." class="w-full md:w-1/2 p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+
+    <select id="statusFilter" class="w-full md:w-1/4 p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+      <option value="Semua">Semua Status</option>
+      <option value="Diproses">Diproses</option>
+      <option value="Dikirim">Dikirim</option>
+      <option value="Diterima">Diterima</option>
+    </select>
+  </div>
+
+  <!-- Tabel Tracking -->
+  <div class="bg-white/90 backdrop-blur-lg shadow-2xl rounded-3xl p-8 w-full max-w-6xl border border-white/30 overflow-x-auto">
+    <h2 class="text-2xl font-semibold text-indigo-700 mb-5 border-b pb-2 border-indigo-200">
+      Daftar Permintaan Barang
+    </h2>
+    <table class="min-w-full border border-gray-200 rounded-xl overflow-hidden">
+      <thead class="bg-gradient-to-r from-indigo-600 to-blue-500 text-white">
+        <tr>
+          <th class="py-3 px-4 text-left">Nama Barang</th>
+          <th class="py-3 px-4 text-left">Jumlah</th>
+          <th class="py-3 px-4 text-left">Supplier</th>
+          <th class="py-3 px-4 text-left">Tanggal</th>
+          <th class="py-3 px-4 text-left">Barang Diterima</th>
+          <th class="py-3 px-4 text-left">Status</th>
+          <th class="py-3 px-4 text-left">Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="tabelPermintaan" class="divide-y divide-gray-200 bg-white"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const form = document.getElementById('formPermintaan');
+    const tabel = document.getElementById('tabelPermintaan');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+
+    const statusList = ['Diproses', 'Dikirim', 'Diterima'];
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const namaBarang = document.getElementById('namaBarang').value.trim();
+      const jumlah = document.getElementById('jumlah').value;
+      const supplier = document.getElementById('supplier').value.trim();
+
+      if (!namaBarang || !jumlah || !supplier) {
+        alert("⚠️ Harap isi semua field wajib!");
+        return;
+      }
+
+      const tanggal = new Date().toLocaleDateString('id-ID');
+      const status = statusList[0];
+
+      const row = document.createElement('tr');
+      row.classList.add('hover:bg-gray-50', 'transition');
+      row.setAttribute('data-status', status);
+      row.innerHTML = `
+        <td class="py-3 px-4 font-medium nama-barang">${namaBarang}</td>
+        <td class="py-3 px-4">${jumlah}</td>
+        <td class="py-3 px-4 supplier">${supplier}</td>
+        <td class="py-3 px-4">${tanggal}</td>
+        <td class="py-3 px-4 status-terima">❌ Belum</td>
+        <td class="py-3 px-4">
+          <span class="status-label px-4 py-1 rounded-full text-white text-sm bg-yellow-500 shadow">${status}</span>
+        </td>
+        <td class="py-3 px-4">
+          <button class="ubahStatus bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1 rounded-lg text-sm shadow transition">Update</button>
+        </td>
+      `;
+
+      tabel.appendChild(row);
+      form.reset();
+    });
+
+    // Update status bertahap
+    tabel.addEventListener('click', (e) => {
+      if (e.target.classList.contains('ubahStatus')) {
+        const row = e.target.closest('tr');
+        const label = row.querySelector('.status-label');
+        const statusTerima = row.querySelector('.status-terima');
+        const currentStatus = label.textContent.trim();
+        const currentIndex = statusList.indexOf(currentStatus);
+        const nextStatus = currentIndex < statusList.length - 1 ? statusList[currentIndex + 1] : statusList[currentIndex];
+
+        label.textContent = nextStatus;
+        row.setAttribute('data-status', nextStatus);
+        label.className = 'status-label px-4 py-1 rounded-full text-white text-sm shadow ' +
+          (nextStatus === 'Diproses' ? 'bg-yellow-500' :
+          nextStatus === 'Dikirim' ? 'bg-blue-500' :
+          'bg-green-500');
+
+        if (nextStatus === 'Diterima') {
+          statusTerima.textContent = '✅ Ya';
+          e.target.disabled = true;
+          e.target.textContent = 'Selesai';
+          e.target.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+          e.target.classList.add('bg-gray-400', 'cursor-not-allowed');
+        }
+      }
+    });
+
+    // Filter berdasarkan pencarian & status
+    function filterTable() {
+      const searchText = searchInput.value.toLowerCase();
+      const selectedStatus = statusFilter.value;
+
+      Array.from(tabel.children).forEach(row => {
+        const namaBarang = row.querySelector('.nama-barang').textContent.toLowerCase();
+        const supplier = row.querySelector('.supplier').textContent.toLowerCase();
+        const status = row.getAttribute('data-status');
+
+        const cocokNama = namaBarang.includes(searchText) || supplier.includes(searchText);
+        const cocokStatus = selectedStatus === 'Semua' || status === selectedStatus;
+
+        row.style.display = (cocokNama && cocokStatus) ? '' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', filterTable);
+    statusFilter.addEventListener('change', filterTable);
+  </script>
+
+</body>
+</html>
